@@ -37,3 +37,37 @@ audioPorts(app)
 visPorts(app)
 localStoragePorts(app)
 tutorialPorts(app)
+const artistSearchDebounceMs = 300
+let artistSearchTimer = null
+const originalOpen = XMLHttpRequest.prototype.open
+const originalSend = XMLHttpRequest.prototype.send
+
+XMLHttpRequest.prototype.open = function (method, url) {
+  this.artistSearchUrl = url
+  return originalOpen.apply(this, arguments)
+}
+
+XMLHttpRequest.prototype.send = function (body) {
+  const url = typeof this.artistSearchUrl === "string" ? this.artistSearchUrl : ""
+  const isArtistSearch =
+    /api\.spotify\.com\/v1\/search/i.test(url) &&
+    /type=artist/i.test(url)
+
+  if (isArtistSearch) {
+    if (artistSearchTimer !== null) {
+      clearTimeout(artistSearchTimer)
+    }
+
+    const xhr = this
+    artistSearchTimer = setTimeout(function () {
+      artistSearchTimer = null
+
+      if (xhr.readyState === 1) {
+        originalSend.call(xhr, body)
+      }
+    }, artistSearchDebounceMs)
+    return
+  }
+
+  return originalSend.apply(this, arguments)
+}
